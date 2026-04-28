@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Linq;
 
 public enum TileTypes
 {
@@ -13,12 +14,16 @@ public enum TileTypes
     Monster
 }
 
-public class Map : MonoBehaviour
+public class Map
 {
     public int rows = 0;
     public int cols = 0;
-
     public Tile[] tiles;
+    public Tile[] CoastTiles => tiles.Where(t => t.autoTileId >= 0 && t.autoTileId < (int)TileTypes.Grass).ToArray();
+    public Tile[] LandTiles => tiles.Where(t => t.autoTileId == (int)TileTypes.Grass).ToArray();
+
+    public Tile startTile;
+    public Tile castleTile;
 
     public void Init(int rows, int cols)
     {
@@ -64,4 +69,62 @@ public class Map : MonoBehaviour
             tiles[i].UpdateAutoTileId();
         }
     }
+
+    public void ShuffleTiles(Tile[] tiles)
+    {
+        for (int i = tiles.Length - 1; i > 0; i--)
+        {
+            int rand = Random.Range(0, i + 1);
+            (tiles[rand], tiles[i]) = (tiles[i], tiles[rand]); // Swap
+        }
+    }
+
+    public void DecorateTiles(Tile[] tiles, float percent, TileTypes tileType)
+    {
+        ShuffleTiles(tiles);
+        int total = Mathf.FloorToInt(tiles.Length * percent);
+
+        for (int i = 0; i < total; i++)
+        {
+            if (tileType == TileTypes.Empty)
+            {
+                tiles[i].ClearAdjacents();
+            }
+            tiles[i].autoTileId = (int)tileType;
+        }
+    }
+
+    public bool CreateIsland(
+        float erodePercent,
+        int erodeIterations,
+        float lakePercent, 
+        float treePercent, 
+        float hillPercent, 
+        float mountainPercent, 
+        float townPercent, 
+        float monsterPercent)
+    {
+        DecorateTiles(LandTiles, treePercent, TileTypes.Empty);
+        for (int i = 0; i < erodeIterations; i++)
+        {
+            DecorateTiles(CoastTiles, erodePercent, TileTypes.Empty);
+        }
+        DecorateTiles(LandTiles, lakePercent, TileTypes.Grass);
+        DecorateTiles(LandTiles, hillPercent, TileTypes.Hills);
+        DecorateTiles(LandTiles, mountainPercent, TileTypes.Mountains);
+        DecorateTiles(LandTiles, townPercent, TileTypes.Towns);
+        DecorateTiles(LandTiles, monsterPercent, TileTypes.Monster);
+
+        var towns = tiles.Where(x => x.autoTileId == (int)TileTypes.Towns).ToArray();
+        ShuffleTiles(towns);
+        castleTile = towns[0];
+        castleTile.autoTileId = (int)TileTypes.Castle;
+
+        startTile = towns[1];
+
+        return true;
+    }
+
+    
+
 }
