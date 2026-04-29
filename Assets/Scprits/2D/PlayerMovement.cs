@@ -1,4 +1,5 @@
-using Unity.Burst.Intrinsics;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
@@ -6,8 +7,8 @@ public class PlayerMovement : MonoBehaviour
     private Stage stage;
     private Animator animator;
     private int currentTileId;
-    private float moveTimer = 0f;
-    private float moveInterval = 0.2f;
+    private int selectTileId;
+    private int? pendingTileId = null;
 
     private void Awake()
     {
@@ -17,68 +18,121 @@ public class PlayerMovement : MonoBehaviour
         stage = findGo.GetComponent<Stage>();
     }
 
+    [SerializeField] private float moveDuration = 0.3f; // 타일 한 칸 이동에 걸리는 시간
+    private bool isMoving = false;
+    private Coroutine moveRoutine;
+    private Coroutine clickRoutine;
+
     private void Update()
     {
-        // var h = Input.GetAxisRaw("Horizontal");
-        // var v = Input.GetAxisRaw("Vertical");
+        if (Input.GetButtonDown("Fire1"))
+        {
+            int tileId = stage.ScreenPosToTileId(Input.mousePosition);
+            if (tileId != selectTileId)
+            {
+                selectTileId = tileId;
+                MoveToSmoothbyMouseClick(selectTileId);
+            }
+        }
+        if (isMoving) return;
 
         var direction = Sides.None;
-        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W))
-        {
-            moveTimer = moveInterval;
-        }
-        else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S))
-        {
-            moveTimer = moveInterval;
-        }
-        else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D))
-        {
-            moveTimer = moveInterval;
-        }
-        else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A))
-        {
-            moveTimer = moveInterval;
-        }
 
         if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W))
         {
             direction = Sides.Top;
-            moveTimer += Time.deltaTime;
         }
         else if (Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S))
         {
             direction = Sides.Bottom;
-            moveTimer += Time.deltaTime;
         }
         else if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D))
         {
             direction = Sides.Right;
-            moveTimer += Time.deltaTime;
         }
         else if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A))
         {
             direction = Sides.Left;
-            moveTimer += Time.deltaTime;
         }
-        else
-        {
-            moveTimer = 0f;
-        }
-
-        if (moveTimer > moveInterval && direction != Sides.None)
+        
+        
+        if (direction != Sides.None)
         {
             var targetTile = stage.Map.tiles[currentTileId].adjacents[(int)direction];
             if (targetTile != null && targetTile.CanMove)
-                MoveTo(targetTile.id);
-            moveTimer = 0f;
+                MoveToSmooth(targetTile.id);
             LightingTile();
         }
     }
+
+    public void MoveToSmooth(int tileId)
+    {
+        currentTileId = tileId;
+        if (moveRoutine != null) StopCoroutine(moveRoutine);
+        moveRoutine = StartCoroutine(MoveRoutine(stage.GetTilePos(currentTileId)));
+    }
+    public void MoveToSmoothbyMouseClick(int tileId)
+    {
+        pendingTileId = tileId;
+        // if (clickRoutine != null)
+        // {
+        //     StopCoroutine(clickRoutine);
+        // }
+        if (clickRoutine == null)
+            clickRoutine = StartCoroutine(MoveMouseClickRoutine(tileId));
+    }
+
+    public IEnumerator MoveMouseClickRoutine(int tileId)
+    {
+        while (pendingTileId.HasValue)
+        {
+            int target = pendingTileId.Value;
+            var path = stage.Map.GetMovePath(currentTileId, target);
+
+            foreach (var tile in path)
+            {
+                if (tile.id == currentTileId) continue;
+
+                yield return MoveRoutine(stage.GetTilePos(tile.id));
+                currentTileId = tile.id;
+                LightingTile();
+
+                if (pendingTileId.Value != target)
+                    break;
+            }
+
+            if (pendingTileId.HasValue && pendingTileId.Value == target)
+                pendingTileId = null;
+        }
+
+        clickRoutine = null;
     
+    }
+
     public void MoveTo(int tileId)
     {
         currentTileId = tileId;
         transform.position = stage.GetTilePos(currentTileId);
+    }
+
+    private IEnumerator MoveRoutine(Vector3 targetPos)
+    {
+        isMoving = true;
+        animator.speed = 1f;
+        Vector3 startPos = transform.position;
+        float elapsed = 0f;
+
+        while (elapsed < moveDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / moveDuration;
+            transform.position = Vector3.Lerp(startPos, targetPos, t);
+            yield return null;
+        }
+
+        transform.position = targetPos;
+        isMoving = false;
+        animator.speed = 0f;
     }
 
     public void LightingTile()

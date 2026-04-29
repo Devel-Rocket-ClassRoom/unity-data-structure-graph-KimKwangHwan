@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Linq;
+using System.Collections.Generic;
 
 public enum TileTypes
 {
@@ -124,7 +125,84 @@ public class Map
 
         return true;
     }
+    private int Heuristic(Tile a, Tile b)
+    {
+        int ax = a.id % cols;
+        int ay = a.id / cols;
 
-    
+        int bx = b.id % cols;
+        int by = b.id / cols;
 
+        return Mathf.Abs(ax - bx) + Mathf.Abs(ay - by);
+    }
+    private void ResetPrevious()
+    {
+        for (int i = 0; i < rows * cols; i++)
+        {
+            tiles[i].previous = null;
+        }
+    }
+    public List<Tile> GetMovePath(int _startId, int _endId)
+    {
+        return GetMovePath(tiles[_startId], tiles[_endId]);
+    }
+    public List<Tile> GetMovePath(Tile _startTile, Tile _endTile)
+    {
+        List<Tile> path = new List<Tile>();
+        if (_startTile == _endTile) return path;
+        if (_endTile.autoTileId == (int)TileTypes.Empty) return path;
+        if (!_endTile.CanMove) return path;
+        
+        ResetPrevious();
+        var pq = new PriorityQueue<Tile, int>(Comparer<int>.Default);
+        var visited = new HashSet<Tile>();
+
+        path.Clear();
+
+        int[] dist = new int[rows * cols];
+
+        for (int i = 0; i < dist.Length; i++)
+        {
+            dist[i] = int.MaxValue;
+        }
+        dist[_startTile.id] = 0;
+        pq.Enqueue(_startTile, dist[_startTile.id] + Heuristic(_startTile, _endTile));
+        
+        while(pq.Count > 0)
+        {
+            var currentTile = pq.Dequeue();
+            if (!visited.Add(currentTile)) continue;
+
+            if (ReferenceEquals(currentTile, _endTile))
+            {
+                var preTile = currentTile;
+                path.Add(preTile);
+                while(preTile.previous != null)
+                {
+                    path.Add(preTile.previous);
+                    preTile = preTile.previous;
+                }
+                path.Reverse();
+                break;
+            }
+
+            for (int i = 0; i < currentTile.adjacents.Length; i++)
+            {
+                var next = currentTile.adjacents[i];
+                if (next == null || !next.CanMove) continue;
+                if (visited.Contains(next)) continue;
+                if (next == null || !next.CanMove) continue;
+
+                int newDist = dist[currentTile.id] + next.Weight;
+                if (newDist < dist[next.id])
+                {
+                    dist[next.id] = newDist;
+                    next.previous = currentTile;
+                    pq.Enqueue(next, newDist + Heuristic(next, _endTile));
+                }
+            }
+        }
+
+        return path;
+    }
 }

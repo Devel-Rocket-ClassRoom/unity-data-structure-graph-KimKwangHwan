@@ -232,7 +232,7 @@ public class GraphSearch
                 {
                     dist[adjacents.id] = newDist;
                     adjacents.previous = currentNode;
-                    pq.Enqueue(adjacents, newDist + Heuristic(currentNode, endNode));
+                    pq.Enqueue(adjacents, newDist + Heuristic(adjacents.previous, endNode));
                 }
             }
         }

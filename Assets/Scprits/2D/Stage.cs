@@ -33,14 +33,14 @@ public class Stage : MonoBehaviour
 
     public PlayerMovement playerPrefab;
     public PlayerMovement player;
-    public int radius = 3;
+    public int radius = 2;
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.Space))
         {
             ResetStage();
         }
-
+        
         if (tileObjs != null && tileObjs.Length != 0)
         {
             int tileId = ScreenPosToTileId(Input.mousePosition);
@@ -115,21 +115,22 @@ public class Stage : MonoBehaviour
         var tileGo = tileObjs[tileId];
         var ren = tileGo.GetComponent<SpriteRenderer>();
         
-        if (tile.autoTileId != (int)TileTypes.Empty && tile.isVisited)
+        if (tile.isVisited)
         {
-            ren.sprite = islandSprites[tile.autoTileId];
+            if (tile.autoTileId != (int)TileTypes.Empty)
+            {
+                ren.sprite = islandSprites[tile.autoTileId];
+            }
+            else
+            {
+                ren.sprite = null;
+            }
         }
         else if (!tile.isVisited)
         {
-            //for (int i = 0; i < )
             tile.UpdateFowTileId();
             ren.sprite = fowSprites[tile.fowTileId];
         }
-        else
-        {
-            ren.sprite = null;
-        }
-        
     }
     public int ScreenPosToTileId(Vector3 screenPos)
     {
